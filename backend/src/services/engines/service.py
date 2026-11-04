@@ -17,6 +17,9 @@ Toggles, per engine, in app_config:
 * `engine_live:<name>` -- hand signals to the executor (default OFF). Even
   then nothing executes unless the master `trading_enabled` risk setting is
   also on.
+
+A `research_only` engine has no such hand-off: `live()` is always false,
+whatever the stored setting says, and `set_live` refuses it.
 """
 from __future__ import annotations
 
@@ -68,8 +71,12 @@ ContextFilter = Callable[[Setup, Optional[MarketSnapshot]], bool]
 class EngineService:
     def __init__(self, name: str, interval: str, generator: Generator, extra_features: Sequence[str],
                  store: SignalStore, model: EngineModel, htf_interval: Optional[str] = None,
-                 accept: Optional[ContextFilter] = None) -> None:
+                 accept: Optional[ContextFilter] = None, fee_rate: float = PAPER_TAKER_FEE,
+                 max_bars: int = tracker.MAX_BARS, research_only: bool = False) -> None:
         self.name = name
+        self.fee_rate = fee_rate
+        self.max_bars = max_bars
+        self.research_only = research_only
         self.interval = interval
         self.htf_interval = htf_interval
         self.generator = generator
@@ -87,12 +94,16 @@ class EngineService:
         return (database.get_app_config(f"engine_enabled:{self.name}") or "1") == "1"
 
     def live(self) -> bool:
+        if self.research_only:
+            return False
         return (database.get_app_config(f"engine_live:{self.name}") or "0") == "1"
 
     def set_enabled(self, on: bool) -> None:
         database.set_app_config(f"engine_enabled:{self.name}", "1" if on else "0")
 
     def set_live(self, on: bool) -> None:
+        if self.research_only:
+            raise ValueError(f"{self.name} is research only and cannot go live")
         database.set_app_config(f"engine_live:{self.name}", "1" if on else "0")
 
     # ── cycle ────────────────────────────────────────────────────────────────
@@ -155,7 +166,8 @@ class EngineService:
     def track(self, client: ExchangeClient) -> int:
         settings = risk_settings.get()
         plan = {"tp_ladder": settings["tp_ladder"], "breakeven_after_tp": settings["breakeven_after_tp"],
-                "stop_lock_r": settings["stop_lock_r"], "fee_rate": PAPER_TAKER_FEE}
+                "stop_lock_r": settings["stop_lock_r"], "fee_rate": self.fee_rate,
+                "max_bars": self.max_bars}
         resolved = 0
         for row in self.store.tracking() + self.store.stale(tracker.LABEL_VERSION):
             try:
@@ -210,7 +222,8 @@ class EngineService:
     def status(self) -> dict:
         return {
             "name": self.name, "interval": self.interval, "enabled": self.enabled(),
-            "live": self.live(), "last_cycle": self.last_cycle, "last_error": self.last_error,
+            "live": self.live(), "research_only": self.research_only,
+            "last_cycle": self.last_cycle, "last_error": self.last_error,
             "stats": self.store.stats(), "model": {
                 "trained": self.model.has_model, "meta": self.model.meta,
                 "last_report": self.last_train_report,

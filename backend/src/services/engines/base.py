@@ -11,7 +11,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Optional
 
-ENGINE_NAMES = ("breakout", "reversal", "trend_pa")
+ENGINE_NAMES = ("breakout", "reversal", "trend_pa", "scalp")
 DIRECTIONS = ("long", "short")
 
 

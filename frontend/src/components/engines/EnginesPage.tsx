@@ -11,6 +11,7 @@ const ABOUT: Record<string, string> = {
   breakout: "15m. Breaks out of a tight range on volume, or breaks and retests it.",
   reversal: "15m. ICT: liquidity sweep of a key level, then a market structure shift. Notes FVG / unicorn.",
   trend_pa: "1h. Pullback to EMA20 in an EMA20/50/200 trend, with a rejection candle. 4h trend as a feature.",
+  scalp: "5m. Fades a heavy flush that sweeps a recent extreme. Tracked net of fees and slippage, 2-hour maximum hold.",
 };
 
 function Model({ e }: { e: EngineStatus }) {
@@ -44,7 +45,10 @@ function Model({ e }: { e: EngineStatus }) {
 }
 
 export function EnginesPage() {
-  const { data, error, reload } = usePoll(() => api.get<EngineStatus[]>("/api/engines"), 10000);
+  const { data: tradable, error, reload: reloadTradable } = usePoll(() => api.get<EngineStatus[]>("/api/engines"), 10000);
+  const { data: research, error: researchError, reload: reloadResearch } = usePoll(() => api.get<EngineStatus[]>("/api/engines/research"), 10000);
+  const data = tradable && [...tradable, ...(research ?? [])];
+  const reload = () => { reloadTradable(); reloadResearch(); };
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState("");
 
@@ -69,6 +73,7 @@ export function EnginesPage() {
   return (
     <div className="space-y-5">
       <ErrorLine error={error} />
+      <ErrorLine error={researchError} />
       {msg && <Notice>{msg}</Notice>}
       <div className="grid gap-5 lg:grid-cols-3">
         {!data && [0, 1, 2].map((i) => <Skeleton key={i} className="h-96 w-full rounded-xl" />)}
@@ -96,8 +101,10 @@ export function EnginesPage() {
               </div>
               <div className="mb-4 space-y-2.5 text-sm">
                 <label className="flex items-center justify-between">Generate signals <Switch label="generate" on={e.enabled} onChange={(v) => set(e.name, "enabled", v)} /></label>
-                <label className="flex items-center justify-between"><span className="flex items-center gap-1.5"><Radio className="h-3.5 w-3.5 text-loss" />Live execution</span>
-                  <Switch label="live" on={e.live} onChange={(v) => set(e.name, "live", v)} /></label>
+                {e.research_only
+                  ? <p className="text-xs text-muted">Research only: cannot place trades.</p>
+                  : <label className="flex items-center justify-between"><span className="flex items-center gap-1.5"><Radio className="h-3.5 w-3.5 text-loss" />Live execution</span>
+                      <Switch label="live" on={e.live} onChange={(v) => set(e.name, "live", v)} /></label>}
               </div>
               <Model e={e} />
               {e.last_error && <div className="mt-2 text-xs text-loss">{e.last_error}</div>}

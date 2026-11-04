@@ -53,7 +53,8 @@ def signals(bars: Sequence[Candle], htf: Sequence[Candle], generate: Generator, 
 
 
 def trades_from_signals(bars: Sequence[Candle], sigs: dict[int, Setup], interval: str,
-                        settings: dict, start: int, end: int) -> list[dict]:
+                        settings: dict, start: int, end: int, fee_rate: float = PAPER_TAKER_FEE,
+                        max_bars: int = tracker.MAX_BARS) -> list[dict]:
     """Simulate the setups in [start, end) one at a time, using bars before `end` only.
 
     A trade still open at `end` is left out, and nothing after it is taken
@@ -69,7 +70,7 @@ def trades_from_signals(bars: Sequence[Candle], sigs: dict[int, Setup], interval
             continue
         s = sigs[i]
         out = simulator.simulate(s.direction, s.entry, s.stop, bars[i + 1:end], ladder, be,
-                                 PAPER_TAKER_FEE, tracker.MAX_BARS, lock_r)
+                                 fee_rate, max_bars, lock_r)
         if out["exit"] == "open":
             break
         exit_i = i + 1 + out["exit_index"]
@@ -83,9 +84,10 @@ def trades_from_signals(bars: Sequence[Candle], sigs: dict[int, Setup], interval
 
 def run_on_bars(bars: Sequence[Candle], htf: Sequence[Candle], generate: Generator,
                 interval: str, htf_interval: Optional[str], settings: dict,
-                window: int = HISTORY_BARS) -> list[dict]:
+                window: int = HISTORY_BARS, fee_rate: float = PAPER_TAKER_FEE,
+                max_bars: int = tracker.MAX_BARS) -> list[dict]:
     sigs = signals(bars, htf, generate, interval, htf_interval, window)
-    return trades_from_signals(bars, sigs, interval, settings, window - 1, len(bars))
+    return trades_from_signals(bars, sigs, interval, settings, window - 1, len(bars), fee_rate, max_bars)
 
 
 def history(client: ExchangeClient, strat: catalogue.Strategy,
@@ -104,7 +106,8 @@ def backtest(client: ExchangeClient, strategy: str, coin: str, bars: int) -> dic
     bars = int(min(max(bars, MIN_BARS), MAX_BARS))
     settings = risk_settings.get()
     rows, htf = history(client, strat, coin, bars)
-    trades = run_on_bars(rows, htf, strat.generate, strat.interval, strat.htf, settings) \
+    trades = run_on_bars(rows, htf, strat.generate, strat.interval, strat.htf, settings,
+                         fee_rate=strat.fee_rate, max_bars=strat.max_bars) \
         if len(rows) >= HISTORY_BARS + 10 else []
     summary = simulator.summarise(trades, float(settings["risk_per_trade_pct"]))
     return {"strategy": strat.name, "coin": coin, "interval": strat.interval, "bars": len(rows),

@@ -63,6 +63,7 @@ export interface EngineStatus {
   interval: string;
   enabled: boolean;
   live: boolean;
+  research_only?: boolean;
   last_cycle: number | null;
   last_error: string;
   stats: { total: number; tracking: number; wins: number; losses: number; expired: number; avg_r: number; executed: number };

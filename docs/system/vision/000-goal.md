@@ -30,7 +30,8 @@ It is a personal/family trading tool, not a hosted product.
 Three research engines: **Breakout**, **Reversal (ICT)** and **Trend PA** -
 scan the most liquid Hyperliquid markets (or the owner's watchlist) on closed
 candles. Every signal is stored and tracked virtually to its outcome, and each
-engine trains its own model on those outcomes. When the owner switches an
+engine trains its own model on those outcomes. A fourth, **Scalp**, does the
+same on 5m bars but is research only and has no way to trade. When the owner switches an
 engine **live** and the master **trading enabled** switch is on, its signals go
 through the risk gates; a signal that passes is sized from its stop, entered at
 market, and immediately protected by an **exchange-side stop-loss and

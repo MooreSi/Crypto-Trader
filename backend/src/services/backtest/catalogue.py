@@ -8,6 +8,9 @@
 | donchian_trend  | 4h   | 1d        | Lab: time-series momentum, Donchian ensemble  |
 | bb_rsi_revert   | 15m  | -         | Lab: Bollinger + RSI range reversion          |
 | supertrend_flip | 1h   | 4h        | Lab: Supertrend flip with EMA200              |
+| scalp           | 5m   | -         | research engine: fades a heavy flush          |
+
+Scalp is replayed at its own costs and short hold, as it is tracked.
 
 **Lab strategies cannot trade.** They are not in `engines/registry.py`, have
 no signal database, no model and no live toggle; the only thing that runs
@@ -18,9 +21,12 @@ from __future__ import annotations
 from typing import Callable, NamedTuple, Optional, Sequence
 
 from backend.src.services.breakout import generator as breakout
+from backend.src.services.engines import tracker
 from backend.src.services.engines.service import Setup
+from backend.src.services.exchange.paper_exchange import PAPER_TAKER_FEE
 from backend.src.services.exchange.types import Candle
 from backend.src.services.reversal import generator as reversal
+from backend.src.services.scalp import generator as scalp
 from backend.src.services.strategies import bb_rsi_revert, donchian_trend, supertrend_flip
 from backend.src.services.trend_pa import generator as trend_pa
 
@@ -36,6 +42,10 @@ class Strategy(NamedTuple):
     grid: dict = {}
     #: The constants' values when untuned (the strategy module's DEFAULTS).
     defaults: dict = {}
+    #: Cost per side charged in the replay.
+    fee_rate: float = PAPER_TAKER_FEE
+    #: Bars a trade may stay open before it is marked to the last close.
+    max_bars: int = tracker.MAX_BARS
 
 
 STRATEGIES: dict[str, Strategy] = {s.name: s for s in (
@@ -56,6 +66,10 @@ STRATEGIES: dict[str, Strategy] = {s.name: s for s in (
     Strategy("supertrend_flip", "1h", "4h", supertrend_flip.generate, "lab",
              "Supertrend(10,3) flip in the direction of EMA200; 4h Supertrend as a feature.",
              {"ST_PERIOD": [10, 14], "ST_MULT": [2.0, 3.0, 4.0]}, supertrend_flip.DEFAULTS),
+    Strategy("scalp", "5m", None, scalp.generate, "research",
+             "Fades a heavy one-bar flush that sweeps a recent extreme. Research only; "
+             "charged taker fee plus slippage, 2-hour maximum hold.",
+             fee_rate=scalp.COST_RATE, max_bars=scalp.MAX_HOLD_BARS),
 )}
 
 

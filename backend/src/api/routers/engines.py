@@ -11,6 +11,11 @@ def engines() -> list[dict]:
     return engines_controller.list_status()
 
 
+@router.get("/research")
+def research() -> list[dict]:
+    return engines_controller.list_research()
+
+
 @router.post("/{name}/enabled")
 def enabled(name: str, body: Toggle) -> dict:
     return engines_controller.set_enabled(name, body.on)

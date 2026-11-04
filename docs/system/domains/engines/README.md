@@ -1,7 +1,7 @@
 # Engines
 
 **Living file.** Covers `services/engines/`, `breakout/`, `reversal/`,
-`trend_pa/`, `ml/`.
+`trend_pa/`, `scalp/`, `ml/`.
 
 ## What it is
 
@@ -14,8 +14,25 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
 | Breakout | 15m | tight range (<= 4 ATR, 24 bars) broken on volume (z >= 1), or broken then retested; the trigger closes in its outer 30% |
 | Reversal | 15m (+1d) | liquidity sweep of a swing / prior-day level, then market structure shift, with the daily EMA10/20 trend and funding agreeing (`accept`); FVG and "unicorn" as features |
 | Trend PA | 1h (+4h) | pullback to EMA20 in an EMA20>50>200 trend with ADX >= 20 and a rejection wick; 4h trend not against it; RSI not stretched (<= 65 long, >= 35 short) |
+| Scalp (**research only**) | 5m | fades a one-bar flush of at least 2 ATR on volume z >= 2 that sweeps the 20-bar extreme and closes back inside, with a wick of at least half its range; stop 0.25 ATR beyond the extreme, kept only between 0.4% and 1.5% |
 
 ## Constraints
+
+- **Research engines cannot trade** (`registry.research()`, spec
+  [002](../../../specs/002-research-scalper.md)). They are absent from
+  `registry.get()`, so `/api/engines` does not list them and the live route
+  404s; `/api/engines/research` lists them. `live()` is false even with
+  `engine_live:<name>` written directly, and `set_live` raises. They cycle after
+  the tradable engines. Letting Scalp trade needs its own sign-off and testnet
+  session, plus a tighter freshness gate (1.5 bars is 7.5 minutes on 5m), a
+  time stop on live trades, a 5m trail (`TRAIL_INTERVAL` is 15m) and a lower
+  `min_stop_pct`.
+- **Scalp pays more than the others in research**: taker fee plus the paper
+  exchange's 0.05% slippage per side, against the taker fee alone, and it
+  expires after 24 bars, against 192. Tracking and the Lab use the same values
+  (`EngineService.fee_rate` and `max_bars`, `Strategy.fee_rate` and `max_bars`).
+  A live trade has no time stop, so a Scalp result assumes an exit no live trade
+  has yet.
 
 - **Total isolation**: each engine has its own signal DB and model directory;
   one vocabulary for "traded" (`signal_repo.LIVE_EXECUTED`) shared on purpose,
@@ -167,6 +184,23 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
   up; expectancy by stop-width bucket is flat. Score filters by expectancy
   per trade, never by total R against a losing baseline: dropping 60% of a
   losing engine's trades "improves" total R whatever the filter.
+
+- **First Scalp replay, 2026-11-04.** 12 coins (BTC ETH SOL HYPE XRP DOGE SUI
+  AVAX LINK NEAR BNB LTC), 5000 x 5m bars (17.4 days, all Hyperliquid serves),
+  live plan (TP1 1.3R for 80%, lock at 1.5R; trail not modelled), rules untuned.
+  It loses in both halves, and before costs too:
+
+  | Half | trades | win rate | avg R net | avg R before costs | cost | t |
+  |---|---|---|---|---|---|---|
+  | first 60% | 26 | 19.2% | -0.550 | -0.263 | 0.287R | -3.69 |
+  | last 40% | 23 | 30.4% | -0.460 | -0.170 | 0.290R | -1.97 |
+
+  It fires about 0.24 times per coin per day, roughly 5 signals a day over 20
+  coins, which is FEWER than the other engines combined (about 55), so 300
+  signals take about two months. Median stop 0.67-0.69%, so the 0.4% floor is
+  not what drives the cost. 26 of 49 stopped, 21 expired at 2 hours. Small
+  sample from one short period: evidence, not proof. Not tuned on purpose:
+  picking thresholds from 49 trades would fit noise.
 
 ## Open questions
 

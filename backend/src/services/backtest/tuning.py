@@ -111,7 +111,7 @@ def walk_forward(bars: Sequence[Candle], htf: Sequence[Candle], strat: catalogue
     def trades(params: dict, ladder: list[list[float]], be: int, a: int, b: int) -> list[dict]:
         plan = dict(settings, tp_ladder=ladder, breakeven_after_tp=be)
         return runner.trades_from_signals(bars, sigs[repr(sorted(params.items()))], strat.interval,
-                                          plan, a, b)
+                                          plan, a, b, strat.fee_rate, strat.max_bars)
 
     own_ladder, own_be = settings["tp_ladder"], int(settings["breakeven_after_tp"])
     out_folds, chosen_trades, default_trades, picks = [], [], [], []

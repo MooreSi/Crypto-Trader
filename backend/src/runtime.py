@@ -91,6 +91,9 @@ class TradingRuntime:
             return []
         client = provider.get()
         results = [eng.cycle(client) for eng in registry.get().values()]
+        # After the tradable engines, so research can neither block them nor
+        # spend the candle budget ahead of them.
+        results += [eng.cycle(client) for eng in registry.research().values()]
         self.health["engines_at"] = clock.now()
         return results
 
