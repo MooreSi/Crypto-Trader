@@ -166,6 +166,10 @@ def _trail(client: ExchangeClient, trade: dict, market: Market, mid: Optional[fl
         order_service.move_stop(client, trade, cand, trade["size"], f"trail {mult}xATR")
 
 
+def _position_gone(pos, trade: dict) -> bool:
+    return pos is None or (pos.size > 0) != (trade["direction"] == "long")
+
+
 def manage(client: ExchangeClient, account: Optional[AccountState] = None) -> dict:
     """One pass over every open trade. Returns a small summary for the status page."""
     trades = trades_repo.open_trades()
@@ -178,9 +182,15 @@ def manage(client: ExchangeClient, account: Optional[AccountState] = None) -> di
     for trade in trades:
         try:
             pos = account.position(trade["coin"])
-            if pos is None or (pos.size > 0) != (trade["direction"] == "long"):
-                _reconcile_gone(client, trade)
-                continue
+            if _position_gone(pos, trade):
+                # `account` can predate this trade: an engine pass on another
+                # thread may have opened it after the snapshot. Reconciling
+                # cancels the exits, so ask the exchange again first. A failed
+                # read raises here and leaves the trade for the next pass.
+                pos = client.account().position(trade["coin"])
+                if _position_gone(pos, trade):
+                    _reconcile_gone(client, trade)
+                    continue
             market = markets[trade["coin"]]
             live = rounding.round_size(abs(pos.size), market.sz_decimals)
             if live < trade["size"] - 10 ** -market.sz_decimals / 2:

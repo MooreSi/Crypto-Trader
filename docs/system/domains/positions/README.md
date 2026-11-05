@@ -17,6 +17,20 @@ filled), then breakeven and trailing.
 
 ## Known things and gotchas
 
+- **A stale snapshot closed a live trade** (2026-11-05, mainnet #45 short ENA).
+  The positions pass reads the account, then the open trades, while engine
+  passes open trades on another thread. A trade saved between the two reads was
+  checked against a snapshot from before its fill, booked as "closed on exchange
+  (no fill found)" at $0, and its stop and TP were cancelled. The position stayed
+  open with no exits, listed as "not managed", and the app would never touch it
+  again. `manage` now re-reads the account before treating a position as gone; a
+  failed read leaves the trade for the next pass. Pinned by
+  `tests/services/positions/test_manager_stale_snapshot.py`. Not covered: how
+  soon Hyperliquid's `clearinghouseState` shows a fill is not verified, so a
+  recheck that also lags would still close the trade. The trade row is saved
+  only after the stop, the TPs and the fee read, which gives it some seconds.
+  Earlier "no fill found" closes (#37, #38, #42) were not investigated.
+
 - **Runner and stop lock** (2026-10-29). A TP ladder whose shares add up to
   less than 1 leaves a runner with no TP (`_tp_plan`); a runner under $11.20
   at the last rung's price is added to the last rung. `stop_lock_r` (default
