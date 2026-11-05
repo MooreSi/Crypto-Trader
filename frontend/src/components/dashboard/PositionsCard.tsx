@@ -61,7 +61,11 @@ export function PositionsCard({ acc, reload }: { acc: Account | null; reload: ()
                 {g ? <Level label={g.nextTp === null ? undefined : `TP${g.nextTpIndex + 1}`} at={g.nextTp}
                             movePct={g.toTpPct} pnl={g.pnlAtTp} /> : "-"}
               </td>
-              <td className="text-right">{g && t ? <Level at={t.stop_loss} movePct={g.toStopPct} pnl={g.pnlAtStop} /> : "-"}</td>
+              <td className="text-right">
+                {g && t ? <Level at={t.stop_loss} movePct={g.toStopPct} pnl={g.pnlAtStop} /> : "-"}
+                {t && !acc?.open_orders.some((o) => sameCoin(o.coin, p.coin) && o.kind === "stop") &&
+                  <div className="text-[11px] font-semibold text-warn">no stop on exchange</div>}
+              </td>
               <td className="text-right">{p.leverage}x</td>
               <td className="text-right text-warn">{price(p.liquidation_price)}</td>
               <td className="text-right">{usd(p.margin_used)}</td>

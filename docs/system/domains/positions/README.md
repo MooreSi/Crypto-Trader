@@ -30,6 +30,14 @@ filled), then breakeven and trailing.
   recheck that also lags would still close the trade. The trade row is saved
   only after the stop, the TPs and the fee read, which gives it some seconds.
   Earlier "no fill found" closes (#37, #38, #42) were not investigated.
+- **A wrongly closed trade is repaired by reopening its row, not by a close
+  button for unmanaged positions** (2026-11-05). #45's row was set back to open
+  by a one-off script (event `reopened`, holding the old values), so the normal
+  Close and frozen `close_trade` could close it and book its P&L. Its exits stay
+  gone: the row keeps its old `stop_loss` and `take_profits` for display, and
+  reopening places no orders. So the dashboard now checks the exchange's open
+  orders and shows "no stop on exchange" on any tracked trade without one.
+  Positions the app did not open still get no Close button.
 
 - **Runner and stop lock** (2026-10-29). A TP ladder whose shares add up to
   less than 1 leaves a runner with no TP (`_tp_plan`); a runner under $11.20
