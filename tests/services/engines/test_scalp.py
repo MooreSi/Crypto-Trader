@@ -60,7 +60,7 @@ def test_quiet_when_the_bar_is_not_a_flush():
 
 def test_quiet_when_no_recent_extreme_was_swept():
     bars = _flat(80)
-    bars[65] = _c(65, 100.0, 100.07, 99.0, 100.05)          # a lower low inside the lookback
+    bars[75] = _c(75, 100.0, 100.07, 99.0, 100.05)          # a lower low inside the lookback
     bars.append(_c(80, 99.85, 100.0, 99.4, 99.96, 1000.0))
     assert scalp.generate(bars, []) == []
 
@@ -78,6 +78,56 @@ def test_quiet_when_the_stop_is_too_tight_to_pay_for_its_costs():
 def test_quiet_when_the_stop_is_too_wide_to_be_a_scalp():
     bars = _flat(80, wiggle=0.5, pad=0.2) + [_c(80, 99.0, 100.0, 94.0, 99.8, 1000.0)]
     assert scalp.generate(bars, []) == []
+
+
+# ── the research thresholds: 1.25 ATR, volume z 0.5, wick 0.3, 10-bar sweep ──
+
+def _wide_flat():
+    """Bars of 0.5 range, so a 1.3 ATR flush still clears the 0.4% stop floor."""
+    return _flat(80, wiggle=0.2, pad=0.05)
+
+
+def test_fires_on_a_flush_of_1_3_atr():
+    setups = scalp.generate(_wide_flat() + [_c(80, 99.9, 100.05, 99.4, 99.9, 1000.0)], [])
+    assert len(setups) == 1
+    assert 1.25 <= setups[0].extra["sc_range_atr"] < 2.0
+
+
+def test_quiet_on_a_flush_of_1_2_atr():
+    assert scalp.generate(_wide_flat() + [_c(80, 99.9, 100.05, 99.45, 99.9, 1000.0)], []) == []
+
+
+def _alternating_volume(last_volume):
+    bars = [Candle(b.t, b.open, b.high, b.low, b.close, 100.0 if i % 2 else 120.0)
+            for i, b in enumerate(_flat(80))]
+    return bars + [_c(80, 99.85, 100.0, 99.4, 99.96, last_volume)]
+
+
+def test_fires_on_volume_z_between_half_and_two():
+    setups = scalp.generate(_alternating_volume(130.0), [])
+    assert len(setups) == 1
+    assert 0.5 <= setups[0].extra["sc_vol_z"] < 2.0
+
+
+def test_quiet_on_volume_z_under_half():
+    assert scalp.generate(_alternating_volume(112.0), []) == []
+
+
+def test_fires_on_a_wick_of_a_third_of_the_range():
+    setups = scalp.generate(_flat(80) + [_c(80, 99.6, 100.0, 99.4, 99.96, 1000.0)], [])
+    assert len(setups) == 1
+    assert 0.3 <= setups[0].extra["sc_wick"] < 0.5
+
+
+def test_quiet_on_a_wick_of_a_quarter_of_the_range():
+    assert scalp.generate(_flat(80) + [_c(80, 99.55, 100.0, 99.4, 99.96, 1000.0)], []) == []
+
+
+def test_a_lower_low_older_than_ten_bars_does_not_block_the_sweep():
+    bars = _flat(80)
+    bars[65] = _c(65, 100.0, 100.07, 99.0, 100.05)          # 15 bars back: outside the lookback
+    bars.append(_c(80, 99.85, 100.0, 99.4, 99.96, 1000.0))
+    assert len(scalp.generate(bars, [])) == 1
 
 
 def test_atr_is_measured_on_the_bars_before_the_flush():

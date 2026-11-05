@@ -14,7 +14,7 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
 | Breakout | 15m | tight range (<= 4 ATR, 24 bars) broken on volume (z >= 1), or broken then retested; the trigger closes in its outer 30% |
 | Reversal | 15m (+1d) | liquidity sweep of a swing / prior-day level, then market structure shift, with the daily EMA10/20 trend and funding agreeing (`accept`); FVG and "unicorn" as features |
 | Trend PA | 1h (+4h) | pullback to EMA20 in an EMA20>50>200 trend with ADX >= 20 and a rejection wick; 4h trend not against it; RSI not stretched (<= 65 long, >= 35 short) |
-| Scalp (**research only**) | 5m | fades a one-bar flush of at least 2 ATR on volume z >= 2 that sweeps the 20-bar extreme and closes back inside, with a wick of at least half its range; stop 0.25 ATR beyond the extreme, kept only between 0.4% and 1.5% |
+| Scalp (**research only**) | 5m | fades a one-bar flush of at least 1.25 ATR on volume z >= 0.5 that sweeps the 10-bar extreme and closes back inside, with a wick of at least 0.3 of its range; stop 0.25 ATR beyond the extreme, kept only between 0.4% and 1.5% |
 
 ## Constraints
 
@@ -201,6 +201,26 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
   not what drives the cost. 26 of 49 stopped, 21 expired at 2 hours. Small
   sample from one short period: evidence, not proof. Not tuned on purpose:
   picking thresholds from 49 trades would fit noise.
+
+- **Looser Scalp rules, 2026-11-04.** Same candles and plan, ten rule sets. All
+  ten lost in both halves, before costs too. Scalp now uses the 26-a-day row,
+  by the owner's choice, to collect research signals faster and for no other
+  reason: it is not an edge and is no case for going live.
+
+  | Rules (flush ATR, volume z, wick, sweep, min stop %) | signals a day at 20 coins | avg R net, first / last | avg R before costs, first / last | total R |
+  |---|---|---|---|---|
+  | 2.0, 2.0, 0.5, 20, 0.4 (first version) | 4.8 | -0.550 / -0.460 | -0.263 / -0.170 | -24.9 |
+  | 1.5, 1.0, 0.35, 20, 0.4 | 14.8 | -0.336 / -0.501 | -0.013 / -0.174 | -61.0 |
+  | **1.25, 0.5, 0.3, 10, 0.4 (in use)** | 26.2 | -0.354 / -0.461 | -0.033 / -0.130 | -99.7 |
+  | 1.25, 0.5, 0.3, 10, 0.25 | 48.0 | -0.492 / -0.520 | -0.039 / -0.067 | -226.7 |
+
+  The replay has no repeat filter. With the live one (`DEDUPE_BARS`) the rule set
+  in use gives about 24 a day, so 300 signals take about 12 days. The rate is
+  scaled from 12 coins, and the live top 20 includes more volatile ones. Lowering
+  the 0.4% stop floor is what took costs from about 0.32R to 0.45R. Total R falls
+  as the count rises: looser rules buy data, not profit. Tracking reads the same
+  cached series as the scan, so more signals add no candle weight unless a coin
+  with an open signal has left the top 20.
 
 ## Open questions
 

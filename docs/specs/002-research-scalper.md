@@ -51,6 +51,17 @@ Failing tests first:
 
 On the dashboard: a Scalp card with signals, win rate and average R.
 
+## Change on 2026-11-04: looser rules
+
+The first version gave about 5 signals a day. The owner chose looser rules so
+research data arrives faster: flush 1.25 ATR (was 2), volume z 0.5 (was 2), wick
+0.3 (was 0.5), sweep 10 bars (was 20), with the stop limits unchanged. That is
+about 24 signals a day, so 300 take about 12 days instead of two months.
+
+Every rule set tried lost in both halves of the replay, before costs too, so
+this is not an improvement in results (engines README). "No orders" above is
+unchanged.
+
 ## Open questions for the owner
 
 | Question | Provisional default | If the answer differs |

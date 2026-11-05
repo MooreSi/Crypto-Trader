@@ -8,7 +8,9 @@ All notable changes to Crypto Trader. Newest first.
 - Scalp, a research-only engine on 5m bars. It fades heavy flushes that sweep a
   recent extreme and tracks each signal net of taker fees and slippage, with a
   2-hour maximum hold. It appears on the Engines page and in the Strategy Lab,
-  has no live switch, and cannot place orders.
+  has no live switch, and cannot place orders. Its rules were loosened from
+  about 5 signals a day to about 24 to collect research data faster; every rule
+  set tried lost in replay, so this is not a better result.
 
 ### Changed
 - Signal tracking (and so what each engine's model learns) now replays every

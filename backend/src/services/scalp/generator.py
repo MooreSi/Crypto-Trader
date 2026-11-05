@@ -32,10 +32,13 @@ from backend.src.services.exchange.paper_exchange import PAPER_SLIPPAGE, PAPER_T
 from backend.src.services.exchange.types import Candle
 from backend.src.services.market import indicators as ind
 
-FLUSH_ATR = 2.0
-MIN_VOL_Z = 2.0
-SWEEP_BARS = 20
-MIN_WICK = 0.5
+#: Loosened on 2026-11-04 to collect research signals faster (about 5 a day to
+#: about 24), NOT because they did better: every set tried lost before costs in
+#: both halves of the replay (engines README). Never a reason to trade them.
+FLUSH_ATR = 1.25
+MIN_VOL_Z = 0.5
+SWEEP_BARS = 10
+MIN_WICK = 0.3
 STOP_PAD_ATR = 0.25
 MIN_STOP_PCT = 0.4
 MAX_STOP_PCT = 1.5
