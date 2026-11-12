@@ -4,6 +4,13 @@ All notable changes to Crypto Trader. Newest first.
 
 ## [Unreleased]
 
+### Changed
+- Scalp can now trade. It has a live switch on the Engines page, OFF until you
+  turn it on. Its live trades must come from a signal at most one 5m bar old,
+  close at market after 2 hours if still open, and trail on 5m bars when
+  trailing is on. Every rule set tried for Scalp lost money in replay, before
+  costs too.
+
 ### Added
 - Scalp, a research-only engine on 5m bars. It fades heavy flushes that sweep a
   recent extreme and tracks each signal net of taker fees and slippage, with a

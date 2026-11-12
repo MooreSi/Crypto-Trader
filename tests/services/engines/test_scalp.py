@@ -1,10 +1,17 @@
-"""The research-only scalper: what it fires on, what it costs, and that it cannot trade."""
+"""The scalper: what it fires on, what it costs, and the research-only guard.
+
+Scalp was research-only until 2026-11-12; its live behaviour is in
+test_scalp_live.py. The guard that kept it out of trading stays for any future
+research engine and is tested here on a research engine built from Scalp's
+generator.
+"""
 import pytest
 
 from backend.src.db import database
 from backend.src.services.backtest import catalogue, runner
 from backend.src.services.engines import registry, tracker
 from backend.src.services.engines.base import Signal
+from backend.src.services.engines.service import EngineService
 from backend.src.services.exchange.paper_exchange import PAPER_SLIPPAGE, PAPER_TAKER_FEE
 from backend.src.services.exchange.types import Candle
 from backend.src.services.risk import settings
@@ -135,7 +142,7 @@ def test_atr_is_measured_on_the_bars_before_the_flush():
     assert s.extra["sc_range_atr"] == pytest.approx(0.6 / 0.14, rel=0.1)
 
 
-# ── it cannot trade ──────────────────────────────────────────────────────────
+# ── the research-only guard ──────────────────────────────────────────────────
 
 @pytest.fixture
 def research(fake_exchange, fixed_clock, monkeypatch, tmp_path):
@@ -152,41 +159,38 @@ def research(fake_exchange, fixed_clock, monkeypatch, tmp_path):
     registry.close()
 
 
-def test_scalp_is_research_only_and_not_among_the_tradable_engines(research):
-    assert "scalp" not in research.get()
-    assert list(research.research()) == ["scalp"]
+@pytest.fixture
+def research_engine(research, tmp_path):
+    store, model = research._parts("scalp", scalp)
+    return EngineService("scalp", "5m", scalp.generate, scalp.EXTRA_FEATURES, store, model,
+                         fee_rate=scalp.COST_RATE, max_bars=scalp.MAX_HOLD_BARS,
+                         research_only=True)
+
+
+def test_there_are_no_research_engines_now_and_every_engine_is_tradable(research):
+    assert research.research() == {}
     assert all(not e.research_only for e in research.get().values())
 
 
-def test_a_scalp_cycle_stores_the_signal_and_places_nothing(research, fake_exchange):
-    eng = research.research()["scalp"]
-    assert eng.cycle(fake_exchange)["signals"] == 1
-    assert eng.store.recent(1)[0]["live_status"] is None
+def test_a_research_engine_cycle_stores_the_signal_and_places_nothing(research_engine, fake_exchange):
+    assert research_engine.cycle(fake_exchange)["signals"] == 1
+    assert research_engine.store.recent(1)[0]["live_status"] is None
     assert not [c for c in fake_exchange.calls if c[0] in ("market", "trigger")]
 
 
-def test_a_forced_live_setting_with_trading_on_still_places_nothing(research, fake_exchange):
+def test_a_forced_live_setting_with_trading_on_still_places_nothing(research_engine, fake_exchange):
     settings.update({"trading_enabled": True})
     database.set_app_config("engine_live:scalp", "1")
-    eng = research.research()["scalp"]
-    assert eng.live() is False
-    assert eng.cycle(fake_exchange)["signals"] == 1
-    assert eng.store.recent(1)[0]["live_status"] is None
+    assert research_engine.live() is False
+    assert research_engine.cycle(fake_exchange)["signals"] == 1
+    assert research_engine.store.recent(1)[0]["live_status"] is None
     assert not [c for c in fake_exchange.calls if c[0] in ("market", "trigger")]
 
 
-def test_set_live_refuses_a_research_engine_and_stores_nothing(research):
+def test_set_live_refuses_a_research_engine_and_stores_nothing(research_engine):
     with pytest.raises(ValueError):
-        research.research()["scalp"].set_live(True)
+        research_engine.set_live(True)
     assert database.get_app_config("engine_live:scalp") is None
-
-
-def test_the_runtime_cycles_research_engines_too(research, fake_exchange, monkeypatch):
-    from backend.src import runtime
-    from backend.src.services.exchange import provider
-    monkeypatch.setattr(provider, "get", lambda: fake_exchange)
-    results = runtime.TradingRuntime().engines_pass()
-    assert [r["engine"] for r in results] == ["breakout", "reversal", "trend_pa", "scalp"]
 
 
 # ── what it costs ────────────────────────────────────────────────────────────
@@ -216,7 +220,7 @@ def _plan():
 
 def test_scalp_labels_pay_the_taker_fee_and_slippage(research, fake_exchange, fixed_clock):
     _plan()
-    row = _tracked(research.research()["scalp"], fake_exchange, fixed_clock, "5m", STEP, True)
+    row = _tracked(research.get()["scalp"], fake_exchange, fixed_clock, "5m", STEP, True)
     assert row["r_final"] == pytest.approx(-1.0 - 2 * scalp.COST_RATE * 100.0 / 1.0)
 
 
@@ -228,7 +232,7 @@ def test_the_other_engines_still_pay_the_taker_fee_alone(research, fake_exchange
 
 def test_scalp_gives_up_after_its_short_hold(research, fake_exchange, fixed_clock):
     _plan()
-    row = _tracked(research.research()["scalp"], fake_exchange, fixed_clock, "5m", STEP, False)
+    row = _tracked(research.get()["scalp"], fake_exchange, fixed_clock, "5m", STEP, False)
     assert row["status"] == "expired"
 
 

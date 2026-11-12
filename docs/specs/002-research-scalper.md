@@ -70,3 +70,33 @@ unchanged.
 | Maximum hold | 24 bars (2 hours) | Change `MAX_HOLD_BARS` |
 | Exit plan | The owner's live ladder, as every engine uses | A scalp-specific ladder needs an engine-level plan |
 | What counts as an edge | Positive average R after costs over a few hundred signals, in both halves of the sample | Owner's call before any live change |
+
+## Change on 2026-11-12: Scalp may trade
+
+The owner asked for Scalp to trade live. "No orders" above no longer holds.
+What changed:
+
+- Scalp is in `registry.get()` beside the other engines, so it has a live
+  switch. Like every engine's, it starts OFF, and nothing executes unless the
+  master `trading_enabled` switch is also on and every gate passes.
+- Freshness: a 5m signal may be at most 1 bar old (5 minutes); other intervals
+  keep 1.5 bars.
+- Time stop: a live Scalp trade still open after 24 bars (2 hours) is closed at
+  market through the existing `close_trade`. The close path itself is not
+  changed.
+- Trail: when `trail_atr_mult` is on, a Scalp trade's ATR is measured on 5m
+  bars; other engines keep 15m.
+- Stop floor: unchanged. The generator keeps stops between 0.4% and 1.5%; the
+  global `min_stop_pct` default stays 0.
+
+The replay evidence has not changed: every rule set lost before costs. Live
+trades will pay real slippage, which may be worse than the paper 0.05%.
+
+Tests that pinned "Scalp cannot trade" were rewritten for the new requirement:
+the research-only guard is now tested on a research engine built in the test,
+the API test checks Scalp is listed and switchable, and the route test's engine
+list now includes Scalp.
+
+Not done: a testnet session watching a Scalp trade open, hit its time stop
+and close. Golden rules ask for one before money-touching changes; the owner
+should run it, or watch the first mainnet trades closely.

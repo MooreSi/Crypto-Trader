@@ -30,7 +30,7 @@ def test_engines_toggle_live(fake_exchange, monkeypatch):
     try:
         c = _c()
         names = [e["name"] for e in c.get("/api/engines").json()]
-        assert names == ["breakout", "reversal", "trend_pa"]
+        assert names == ["breakout", "reversal", "trend_pa", "scalp"]
         assert all(not e["live"] for e in c.get("/api/engines").json())   # default OFF
         on = c.post("/api/engines/breakout/live", json={"on": True}, headers=H).json()
         assert on["live"] is True

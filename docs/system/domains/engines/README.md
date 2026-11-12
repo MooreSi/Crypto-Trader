@@ -14,25 +14,32 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
 | Breakout | 15m | tight range (<= 4 ATR, 24 bars) broken on volume (z >= 1), or broken then retested; the trigger closes in its outer 30% |
 | Reversal | 15m (+1d) | liquidity sweep of a swing / prior-day level, then market structure shift, with the daily EMA10/20 trend and funding agreeing (`accept`); FVG and "unicorn" as features |
 | Trend PA | 1h (+4h) | pullback to EMA20 in an EMA20>50>200 trend with ADX >= 20 and a rejection wick; 4h trend not against it; RSI not stretched (<= 65 long, >= 35 short) |
-| Scalp (**research only**) | 5m | fades a one-bar flush of at least 1.25 ATR on volume z >= 0.5 that sweeps the 10-bar extreme and closes back inside, with a wick of at least 0.3 of its range; stop 0.25 ATR beyond the extreme, kept only between 0.4% and 1.5% |
+| Scalp | 5m | fades a one-bar flush of at least 1.25 ATR on volume z >= 0.5 that sweeps the 10-bar extreme and closes back inside, with a wick of at least 0.3 of its range; stop 0.25 ATR beyond the extreme, kept only between 0.4% and 1.5% |
 
 ## Constraints
 
-- **Research engines cannot trade** (`registry.research()`, spec
-  [002](../../../specs/002-research-scalper.md)). They are absent from
-  `registry.get()`, so `/api/engines` does not list them and the live route
-  404s; `/api/engines/research` lists them. `live()` is false even with
-  `engine_live:<name>` written directly, and `set_live` raises. They cycle after
-  the tradable engines. Letting Scalp trade needs its own sign-off and testnet
-  session, plus a tighter freshness gate (1.5 bars is 7.5 minutes on 5m), a
-  time stop on live trades, a 5m trail (`TRAIL_INTERVAL` is 15m) and a lower
-  `min_stop_pct`.
+- **Scalp can trade since 2026-11-12** (owner's choice, spec
+  [002](../../../specs/002-research-scalper.md)), with its live switch OFF by
+  default. It is last in `registry.get()`, so it cycles after the others. Its
+  live trades get: a freshness limit of 1 bar (`gates.MAX_SIGNAL_AGE_BARS_BY_INTERVAL`;
+  the others keep 1.5 bars), a time stop that closes the trade at market with
+  `close_trade` after the same 2 hours its tracking uses
+  (`manager.MAX_HOLD_S_BY_ENGINE`), and a trail measured on 5m bars
+  (`manager.TRAIL_INTERVAL_BY_ENGINE`; the others keep 15m). Its stop floor is
+  still the generator's 0.4%; a global `min_stop_pct` above that refuses its
+  signals. **Every rule set it has been replayed with lost money, before costs
+  too** (below): it was switched on to trade, not because it showed an edge.
+- **Research engines cannot trade** (`registry.research()`, empty since Scalp
+  moved). They are absent from `registry.get()`, so `/api/engines` does not
+  list them and the live route 404s; `/api/engines/research` lists them.
+  `live()` is false even with `engine_live:<name>` written directly, and
+  `set_live` raises. They cycle after the tradable engines.
 - **Scalp pays more than the others in research**: taker fee plus the paper
   exchange's 0.05% slippage per side, against the taker fee alone, and it
   expires after 24 bars, against 192. Tracking and the Lab use the same values
   (`EngineService.fee_rate` and `max_bars`, `Strategy.fee_rate` and `max_bars`).
-  A live trade has no time stop, so a Scalp result assumes an exit no live trade
-  has yet.
+  A live Scalp trade has the same 2-hour time stop. Live trades also pay real
+  slippage, which can differ from the paper 0.05%.
 
 - **Total isolation**: each engine has its own signal DB and model directory;
   one vocabulary for "traded" (`signal_repo.LIVE_EXECUTED`) shared on purpose,

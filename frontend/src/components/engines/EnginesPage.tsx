@@ -11,7 +11,7 @@ const ABOUT: Record<string, string> = {
   breakout: "15m. Breaks out of a tight range on volume, or breaks and retests it.",
   reversal: "15m. ICT: liquidity sweep of a key level, then a market structure shift. Notes FVG / unicorn.",
   trend_pa: "1h. Pullback to EMA20 in an EMA20/50/200 trend, with a rejection candle. 4h trend as a feature.",
-  scalp: "5m. Fades a heavy flush that sweeps a recent extreme. Tracked net of fees and slippage, 2-hour maximum hold.",
+  scalp: "5m. Fades a heavy flush that sweeps a recent extreme. Live trades close at market after 2 hours. Lost money in every replay so far.",
 };
 
 function Model({ e }: { e: EngineStatus }) {

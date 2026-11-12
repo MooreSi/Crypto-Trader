@@ -9,7 +9,9 @@ Order matters only for the explanation (the first reason given), never for
 the outcome: a signal is placed only if all pass.
 
 1. master switch      `trading_enabled`
-2. freshness          the signal is from the latest closed bar
+2. freshness          the signal is from the latest closed bar (1.5 bars old
+                      at most; 1 bar for 5m, where half a bar more is a
+                      large share of a 2-hour trade)
 3. ML                 the engine's model scores it at least `ml_min_probability`
 4. reward:risk        the TP ladder's weighted R is at least `min_reward_risk`
 5. one per coin       no open trade on this coin already
@@ -30,6 +32,8 @@ from backend.src.services.engines.base import Signal
 
 #: How old a signal may be when it reaches the gates, in bars of its interval.
 MAX_SIGNAL_AGE_BARS = 1.5
+#: Tighter limits by interval, in the same bars.
+MAX_SIGNAL_AGE_BARS_BY_INTERVAL = {"5m": 1.0}
 
 
 @dataclass
@@ -70,7 +74,8 @@ def _checks(sig: Signal, ctx: GateContext):
     yield "trading enabled", bool(s.get("trading_enabled")), "master switch is off"
 
     age = ctx.now - sig.created_at
-    yield ("fresh", age <= MAX_SIGNAL_AGE_BARS * ctx.interval_seconds,
+    max_bars = MAX_SIGNAL_AGE_BARS_BY_INTERVAL.get(sig.interval, MAX_SIGNAL_AGE_BARS)
+    yield ("fresh", age <= max_bars * ctx.interval_seconds,
            f"signal is {age / 60:.0f} min old")
 
     threshold = float(s["ml_min_probability"])

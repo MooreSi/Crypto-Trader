@@ -15,7 +15,11 @@ the exchange:
   A TP ladder adding up to less than 1 leaves a runner with no TP, which
   only the stop and the trail exit.
 * **trailing** -- once TP1 has filled and `trail_atr_mult` > 0, the stop
-  follows price at that many ATRs, and only ever tightens.
+  follows price at that many ATRs, and only ever tightens. ATR is measured on
+  15m bars, or on 5m bars for a Scalp trade.
+* **time stop** -- a Scalp trade still open after its maximum hold (the same
+  2 hours its tracking uses) is closed at market with `close_trade`. No other
+  engine has one.
 
 Positions on the account that this app did not open are listed on the
 dashboard and NEVER touched: the owner may trade the same account by hand.
@@ -30,12 +34,17 @@ from backend.src.services.exchange.types import AccountState, ExchangeClient, Fi
 from backend.src.services.market import candles, indicators
 from backend.src.services.positions import trades_repo
 from backend.src.services.risk import settings as risk_settings
+from backend.src.services.scalp import generator as scalp
 from backend.src.services.trading import order_service
 from backend.src.utils import clock
 
 log = logging.getLogger(__name__)
 
 TRAIL_INTERVAL = "15m"
+#: Engines whose trades trail on other bars than TRAIL_INTERVAL.
+TRAIL_INTERVAL_BY_ENGINE = {"scalp": "5m"}
+#: Engines whose trades are closed at market after this many seconds open.
+MAX_HOLD_S_BY_ENGINE = {"scalp": scalp.MAX_HOLD_BARS * 300}
 
 
 def _exit_fills(client: ExchangeClient, trade: dict) -> list[Fill]:
@@ -153,7 +162,8 @@ def _trail(client: ExchangeClient, trade: dict, market: Market, mid: Optional[fl
     mult = float(settings["trail_atr_mult"])
     if mult <= 0 or trade["tp_hit"] < 1 or mid is None:
         return
-    a = indicators.atr(candles.closed(client, trade["coin"], TRAIL_INTERVAL, 60), 14)
+    interval = TRAIL_INTERVAL_BY_ENGINE.get(trade["engine"], TRAIL_INTERVAL)
+    a = indicators.atr(candles.closed(client, trade["coin"], interval, 60), 14)
     if not a:
         return
     if trade["direction"] == "long":
@@ -164,6 +174,20 @@ def _trail(client: ExchangeClient, trade: dict, market: Market, mid: Optional[fl
         better = cand < trade["stop_loss"]
     if better:
         order_service.move_stop(client, trade, cand, trade["size"], f"trail {mult}xATR")
+
+
+def _time_stop(client: ExchangeClient, trade: dict) -> bool:
+    """Close `trade` at market if its engine's maximum hold has passed. True if closed."""
+    hold = MAX_HOLD_S_BY_ENGINE.get(trade["engine"])
+    if hold is None or clock.now() - trade["opened_at"] < hold:
+        return False
+    reason = f"time stop ({hold / 3600:g}h)"
+    if order_service.close_trade(client, trade, reason):
+        log.info("[Positions] #%d %s closed: %s", trade["id"], trade["coin"], reason)
+        return True
+    log.warning("[Positions] #%d %s time stop refused; retrying next pass", trade["id"],
+                trade["coin"])
+    return False
 
 
 def _position_gone(pos, trade: dict) -> bool:
@@ -196,6 +220,8 @@ def manage(client: ExchangeClient, account: Optional[AccountState] = None) -> di
             if live < trade["size"] - 10 ** -market.sz_decimals / 2:
                 trade = _reconcile_partial(client, trade, live, market, settings,
                                            mids.get(trade["coin"]))
+            if _time_stop(client, trade):
+                continue
             _trail(client, trade, market, mids.get(trade["coin"]), settings)
         except Exception as exc:
             log.exception("[Positions] managing #%s failed: %s", trade.get("id"), exc)

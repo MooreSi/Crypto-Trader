@@ -1,14 +1,20 @@
-"""The three engines, built once, each with its own database and model.
+"""The engines, built once, each with its own database and model.
 
 | engine    | interval | higher timeframe |
 |-----------|----------|------------------|
 | breakout  | 15m      | -                |
 | reversal  | 15m      | 1d (prior day)   |
 | trend_pa  | 1h       | 4h               |
+| scalp     | 5m       | -                |
 
-**Research engines** (`research()`: Scalp, 5m) are built and cycled the same
-way but kept out of `get()`, which is the list behind `/api/engines` and the
-live toggle. They cannot reach the executor.
+Scalp was research-only until 2026-11-12, when the owner chose to let it
+trade. It keeps its own tracking costs and 2-hour hold, and its live switch
+starts OFF like every engine's. It is last in the list so it cycles after the
+others and cannot spend the candle budget ahead of them.
+
+**Research engines** (`research()`) are built and cycled the same way but
+kept out of `get()`, which is the list behind `/api/engines` and the live
+toggle. They cannot reach the executor. There are none at present.
 
 Signals and models are keyed by the MARKET DATA they were computed from, not
 by the network orders go to: paper and mainnet both read mainnet prices, so
@@ -36,7 +42,10 @@ _SPECS = (
     ("breakout", "15m", None, breakout),
     ("reversal", "15m", "1d", reversal),
     ("trend_pa", "1h", "4h", trend_pa),
+    ("scalp", "5m", None, scalp),
 )
+#: Engines whose tracking charges more than the taker fee or gives up sooner.
+_COSTS = {"scalp": {"fee_rate": scalp.COST_RATE, "max_bars": scalp.MAX_HOLD_BARS}}
 
 _lock = threading.Lock()
 _engines: Optional[dict[str, EngineService]] = None
@@ -61,15 +70,13 @@ def build() -> dict[str, EngineService]:
     for name, interval, htf, module in _SPECS:
         store, model = _parts(name, module)
         out[name] = EngineService(name, interval, module.generate, module.EXTRA_FEATURES, store,
-                                  model, htf, getattr(module, "accept", None))
+                                  model, htf, getattr(module, "accept", None),
+                                  **_COSTS.get(name, {}))
     return out
 
 
 def build_research() -> dict[str, EngineService]:
-    store, model = _parts("scalp", scalp)
-    return {"scalp": EngineService("scalp", "5m", scalp.generate, scalp.EXTRA_FEATURES, store, model,
-                                   fee_rate=scalp.COST_RATE, max_bars=scalp.MAX_HOLD_BARS,
-                                   research_only=True)}
+    return {}
 
 
 def get() -> dict[str, EngineService]:

@@ -1,4 +1,4 @@
-"""Scalp: fade a heavy one-bar flush, on 5m bars. RESEARCH ONLY: it cannot trade.
+"""Scalp: fade a heavy one-bar flush, on 5m bars. Tradable since 2026-11-12.
 
 The idea comes from the two-year study in `docs/system/domains/engines/README.md`:
 breakout and trend entries were faded right after entry, so short-term moves
@@ -20,8 +20,8 @@ too much of the risk: 0.4% pays about 0.48R a round trip) or over `MAX_STOP_PCT`
 ATR is measured on the bars BEFORE the trigger, as in Breakout: the flush's own
 range would otherwise inflate it and hide the flush.
 
-`COST_RATE` and `MAX_HOLD_BARS` apply to Scalp's tracking and Lab replays only.
-No live trade has a time stop; going live would need one.
+`COST_RATE` applies to Scalp's tracking and Lab replays. `MAX_HOLD_BARS` does
+too, and is also the live time stop (`positions/manager.py`).
 """
 from __future__ import annotations
 
@@ -34,7 +34,8 @@ from backend.src.services.market import indicators as ind
 
 #: Loosened on 2026-11-04 to collect research signals faster (about 5 a day to
 #: about 24), NOT because they did better: every set tried lost before costs in
-#: both halves of the replay (engines README). Never a reason to trade them.
+#: both halves of the replay (engines README). The owner chose to trade them
+#: anyway on 2026-11-12; that is not evidence of an edge.
 FLUSH_ATR = 1.25
 MIN_VOL_Z = 0.5
 SWEEP_BARS = 10
