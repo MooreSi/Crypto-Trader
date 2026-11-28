@@ -229,6 +229,60 @@ Hyperliquid perpetual. Each produces `Setup`s from closed candles; the shared
   cached series as the scan, so more signals add no candle weight unless a coin
   with an open signal has left the top 20.
 
+- **Two-year review, 2026-11-28.** Live and research data first, then a
+  replay. Live (mainnet, 2026-10-24 to 11-28): 104 reversal trades net
+  +$1.76, but 7 trades booked "closed on exchange (no fill found)" closed at
+  their stop with $0 P&L (positions/README), so the real figure is about
+  -$0.9. The 450 tracked reversal signals in the same month averaged -0.148R
+  (-0.122R at the live 1% minimum stop); the 993 Scalp signals -0.237R
+  (t = -6.6), longs -0.33R. Signals refused by "max positions" averaged
+  -0.24R against -0.02R for those executed. A month is too short to choose a
+  filter from: splits that looked strong in it (sessions, weekends, ATR)
+  were rejected on two years before.
+  Replay: Binance USD-M 15m candles and funding for 20 coins (BTC ETH SOL XRP
+  DOGE SUI AVAX LINK NEAR BNB LTC AAVE UNI ENA WLD 1000PEPE ZEC ADA HYPE
+  TRUMP), 2024-11 to 2026-11-27, through the app's own generator (setups
+  matched `generate` 51 of 51 on a check), the live 1% minimum stop, one
+  trade per coin and the 8-bar repeat filter, TP 1.3R for all, taker fee,
+  no slippage. Periods A to 2025-06, B to 2026-02, C after.
+
+  | Variant | trades | avg R | A / B / C |
+  |---|---|---|---|
+  | live rules without the funding filter | 8281 | -0.036 | -0.057 / -0.020 / -0.026 |
+  | live rules (funding filter) | 3109 | -0.016 | -0.021 / -0.027 / +0.004 |
+  | **+ prior-day fix (shipped)** | 3032 | -0.010 | -0.017 / -0.018 / +0.010 |
+  | daily-trend filter removed | 5053 | -0.063 | -0.044 / -0.094 / -0.058 |
+  | only setups against the daily trend | 2046 | -0.141 | -0.085 / -0.186 / -0.166 |
+
+  The daily trend filter is the one rule clearly paying its way (t = -5.7
+  for what it drops, in every period). Exits on the fixed rules: 1.0R
+  -0.027, 1.3R -0.010, 1.5R -0.022, 2R -0.005, 3R +0.023 (B -0.030),
+  1R/2R ladder -0.020, a 32-bar time stop -0.008, a wider stop (sweep +
+  0.5 ATR, at least 1.2 ATR) -0.011; none significant. A limit entry 30% of
+  the way to the stop (maker fee in, valid 4 bars) filled 65% and made
+  +0.016R; it needs a limit-order entry path (order service) to use.
+  Screened on period A, checked on B and C (direction-signed where it
+  matters): relative strength vs the market at 4h/1d/3d/7d, market and BTC
+  returns, breadth (share of coins above their 20-day mean), market
+  volatility rank, the number of coins signalling the same way in the last
+  hour, funding level and change, distance from the daily EMA20/50, sweep
+  depth and volume, trigger body and volume, FVG, unicorn, prior-day level,
+  ADX, weekend. Only the market's 3-day move kept one sign in all three
+  periods (setups with a market that has already run 3 days do worse), and
+  as a rule it was unstable: kept trades +0.073R at a -2% cut but -0.016R
+  at 0%, after a ~35-feature screen. Not shipped. Long funding buckets
+  above the 0.7 bp threshold showed nothing either.
+  **Trend following looked better than any reversal variant.** A 4h
+  Donchian 20-bar close breakout, long and short, only with the 4h
+  EMA50/200 trend, stop 2 ATR(20) (at least 1%), a 3 ATR chandelier trail on
+  closes and a 10-bar opposite-channel exit, net of taker fees and Binance
+  funding: 1595 trades, +0.085R (t = 1.8), A +0.074 / B +0.054 / C +0.124,
+  6 of 9 quarters, 11 of 20 coins positive; +0.063R with 0.05% slippage a
+  side (median stop 5.2%, so costs weigh little). Without the EMA filter
+  +0.041R; 55/20 bars +0.102R but A -0.073. Five configurations were tried,
+  so t = 1.8 is not proof. It needs a trailing exit the Lab simulator does
+  not model, and an engine is the owner's decision.
+
 ## Open questions
 
 - Which engines, if any, have an edge on crypto. On two years of data none

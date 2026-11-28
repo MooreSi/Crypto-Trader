@@ -30,6 +30,10 @@ filled), then breakeven and trailing.
   recheck that also lags would still close the trade. The trade row is saved
   only after the stop, the TPs and the fee read, which gives it some seconds.
   Earlier "no fill found" closes (#37, #38, #42) were not investigated.
+  Four more came AFTER this fix (#76 2026-11-16, #105 and #106 11-24, #112
+  11-27), each booked at its stop price with $0 P&L, so the ledger shows about
+  $1.2 more than those trades made if they were real stops (found 2026-11-28
+  in the trade review; not investigated against the exchange's fills).
 - **A wrongly closed trade is repaired by reopening its row, not by a close
   button for unmanaged positions** (2026-11-05). #45's row was set back to open
   by a one-off script (event `reopened`, holding the old values), so the normal

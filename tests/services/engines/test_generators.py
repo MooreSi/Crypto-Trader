@@ -112,6 +112,39 @@ def test_reversal_skips_a_sweep_against_the_daily_trend():
     assert reversal.generate(_reversal_long_bars(), _daily(60, 200.0, -0.004)) == []
 
 
+def _sweep_of_98_bars():
+    """15m bars that sweep 98.0 and shift structure, with no swing low at 98."""
+    bars = _flat(90, 100.0, 0.3)
+    n = len(bars)
+    bars[n - 3] = _c(n - 3, 100.0, 100.9, 99.7, 100.2)
+    bars += [
+        _c(n, 99.6, 99.8, 99.2, 99.4),
+        _c(n + 1, 99.4, 99.5, 97.6, 98.6),     # sweeps 98.0, closes back above
+        _c(n + 2, 98.6, 101.2, 98.5, 101.0),
+        _c(n + 3, 100.8, 101.5, 100.6, 101.4),
+    ]
+    return bars
+
+
+def _closed_days(day_before_low, yesterday_low):
+    """A daily uptrend of CLOSED bars whose last two lows are given."""
+    days = _daily(60, 60.0, 0.004)
+    days[-2] = _c(58, 99.0, 100.5, day_before_low, 99.5, step=86_400_000)
+    days[-1] = _c(59, 99.5, 100.6, yesterday_low, 100.0, step=86_400_000)
+    return days
+
+
+def test_reversal_takes_a_sweep_of_yesterdays_low():
+    # The engine is handed closed daily bars, so yesterday is the last one.
+    setups = reversal.generate(_sweep_of_98_bars(), _closed_days(95.0, 98.0))
+    assert len(setups) == 1 and setups[0].direction == "long"
+    assert setups[0].extra["rv_prior_day_level"] == 1.0
+
+
+def test_reversal_does_not_use_the_day_before_yesterday_as_the_prior_day():
+    assert reversal.generate(_sweep_of_98_bars(), _closed_days(98.0, 95.0)) == []
+
+
 def test_breakout_skips_a_break_that_closes_mid_bar():
     bars = _flat(80)
     # breaks the range on volume but closes in the middle of its own bar:

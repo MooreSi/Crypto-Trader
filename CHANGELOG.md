@@ -4,6 +4,13 @@ All notable changes to Crypto Trader. Newest first.
 
 ## [Unreleased]
 
+### Fixed
+- Reversal's "prior day" level was the day before yesterday: the engine is
+  given closed daily bars only, and the level was read from the second-last
+  of them. It is now yesterday's high and low. On two years of 20 coins this
+  changed the replayed result from -0.016R to -0.010R a trade, better in each
+  of three periods but well inside the noise: a correction, not an edge.
+
 ### Changed
 - Scalp can now trade. It has a live switch on the Engines page, OFF until you
   turn it on. Its live trades must come from a signal at most one 5m bar old,

@@ -30,10 +30,17 @@ def swing_levels(candles: Sequence[Candle], strength: int = 3) -> tuple[list[flo
 
 
 def prior_day(daily: Sequence[Candle]) -> tuple[float, float] | None:
-    """(high, low) of the last CLOSED daily candle."""
-    if len(daily) < 2:
+    """(high, low) of the last daily candle of a series of CLOSED candles.
+
+    Callers pass closed bars only (`candles.closed`, the backtester's visible
+    bars), so yesterday is the last one. Until 2026-11-28 this read
+    `daily[-2]`, the day before yesterday: on two years of 20 coins the
+    reversal engine did slightly better with the real prior day in each of
+    three periods (engines domain README).
+    """
+    if not daily:
         return None
-    d = daily[-2]
+    d = daily[-1]
     return d.high, d.low
 
 
